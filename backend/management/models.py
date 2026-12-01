@@ -27,6 +27,29 @@ class Inquiry(models.Model):
         return f"{self.name} - {self.email}"
 
 
+class SlackNotification(models.Model):
+    """문의 Slack 알림 전송 기록"""
+    class Status(models.TextChoices):
+        PENDING = "pending", "대기"
+        SENT = "sent", "성공"
+        FAILED = "failed", "실패"
+
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name="slack_notifications", verbose_name="문의")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True, verbose_name="상태")
+    attempts = models.PositiveIntegerField(default=0, verbose_name="시도 횟수")
+    last_error = models.TextField(blank=True, verbose_name="마지막 오류")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="생성일시")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="갱신일시")
+
+    class Meta:
+        verbose_name = "Slack 알림 기록"
+        verbose_name_plural = "Slack 알림 기록 목록"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.inquiry_id} - {self.status}"
+
+
 class Recruit(models.Model):
     """채용 정보 모델"""
     name = models.CharField(max_length=100, verbose_name="직무명", help_text="채용 직무명")

@@ -1,14 +1,15 @@
 from django.utils import timezone
 from django.conf import settings
+from django.db import transaction
 from django.core.mail import send_mail
 from rest_framework import viewsets, generics, permissions, status
 from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiExample
-from .models import Inquiry, Recruit
+from .models import Inquiry, Recruit, SlackNotification
 from .serializers import InquirySerializer, InquiryReplySerializer, RecruitSerializer
-from .utils import send_slack_notification
+from .utils import start_slack_notification
 
 
 @extend_schema_view(
@@ -43,9 +44,11 @@ class InquiryCreateView(generics.CreateAPIView):
     authentication_classes = []
 
     def perform_create(self, serializer):
-        inquiry = serializer.save()
-        # Slack 알림 전송
-        send_slack_notification(inquiry)
+        # 문의와 전송 기록을 함께 커밋한 뒤, 응답 경로 밖에서 Slack 전송
+        with transaction.atomic():
+            inquiry = serializer.save()
+            notification = SlackNotification.objects.create(inquiry=inquiry)
+            transaction.on_commit(lambda: start_slack_notification(notification.pk))
 
 
 @extend_schema_view(
